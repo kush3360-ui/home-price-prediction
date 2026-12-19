@@ -1,0 +1,16 @@
+{
+  "rows_in": 21613,
+  "exact_duplicates_dropped": 0,
+  "out_of_range_price": 0,
+  "out_of_range_bedrooms": 14,
+  "out_of_range_bathrooms": 3,
+  "out_of_range_sqft_living": 0,
+  "out_of_range_condition": 0,
+  "out_of_range_grade": 0,
+  "out_of_range_lat": 0,
+  "out_of_range_long": 0,
+  "inconsistent_sqft": 0,
+  "bad_renovation_year": 6,
+  "rows_out": 21590,
+  "repeat_sales_ids": 177
+}
