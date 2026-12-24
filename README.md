@@ -2,7 +2,7 @@
 
 An end-to-end machine learning project that predicts home sale prices in three metro Atlanta counties, then uses the model to screen active listings for homes priced below their estimated value. It covers a data pipeline that filters a 2.2-million-row national dataset, statistical inference on what drives price, a tuned gradient boosting model with calibrated price ranges, and a web app deployed to the cloud.
 
-**Live app:** _add your Streamlit Community Cloud link here after deploying (see below)_
+**Live app:** [home-price-prediction.streamlit.app](https://home-price-prediction-njgsquv4szpygwahbcvvhw.streamlit.app/)
 
 ![Model comparison](reports/figures/05_model_comparison.png)
 
