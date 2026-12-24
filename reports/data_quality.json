@@ -1,16 +1,33 @@
 {
-  "rows_in": 21613,
-  "exact_duplicates_dropped": 0,
-  "out_of_range_price": 0,
-  "out_of_range_bedrooms": 14,
-  "out_of_range_bathrooms": 3,
-  "out_of_range_sqft_living": 0,
-  "out_of_range_condition": 0,
-  "out_of_range_grade": 0,
-  "out_of_range_lat": 0,
-  "out_of_range_long": 0,
-  "inconsistent_sqft": 0,
-  "bad_renovation_year": 6,
-  "rows_out": 21590,
-  "repeat_sales_ids": 177
+  "sold_homes": {
+    "rows_in": 6248,
+    "missing_price": 0,
+    "missing_bed": 345,
+    "missing_bath": 3,
+    "missing_house_size": 577,
+    "missing_sale_date": 0,
+    "out_of_range_price": 1,
+    "out_of_range_bed": 0,
+    "out_of_range_bath": 2,
+    "out_of_range_house_size": 2,
+    "out_of_range_price_per_sqft": 0,
+    "lot_over_50_acres": 12,
+    "duplicates_dropped": 1,
+    "rows_out": 5305
+  },
+  "active_listings": {
+    "rows_in": 8293,
+    "missing_price": 0,
+    "missing_bed": 825,
+    "missing_bath": 3,
+    "missing_house_size": 1362,
+    "out_of_range_price": 3,
+    "out_of_range_bed": 1,
+    "out_of_range_bath": 17,
+    "out_of_range_house_size": 6,
+    "out_of_range_price_per_sqft": 5,
+    "lot_over_50_acres": 34,
+    "duplicates_dropped": 12,
+    "rows_out": 6025
+  }
 }

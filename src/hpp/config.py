@@ -3,35 +3,51 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data"
-RAW_CSV = DATA / "raw" / "kc_house_data.csv"
+SOURCE = DATA / "source"        # large national downloads (not committed)
+RAW = DATA / "raw"              # small metro-Atlanta extracts (committed)
 INTERIM = DATA / "interim"
 PROCESSED = DATA / "processed"
-CLEAN_PARQUET = INTERIM / "sales_clean.parquet"
-FEATURES_PARQUET = PROCESSED / "features.parquet"
 SQL_DIR = ROOT / "sql"
 REPORTS = ROOT / "reports"
 FIGURES = REPORTS / "figures"
 MODELS = ROOT / "models"
 
-# Public mirror of the King County house sales dataset (May 2014 - May 2015).
-SOURCE_URL = (
-    "https://raw.githubusercontent.com/dhrim/deep_learning_data/master/kc_house_data.csv"
-)
-SOURCE_SHA256 = "d0875baa0251b21d4bdc9d2ae940a4fe0bb6009824f23dd0e2a5b2bf04557b7e"
+# USA Real Estate Dataset (realtor.com listings and sales, about 2.2M rows),
+# published on Kaggle by Ahmed Shahriar Sakib; this is a public GitHub mirror.
+LISTINGS_URL = ("https://media.githubusercontent.com/media/ivannguyen2005/"
+                "House-Prediction/HEAD/realtor-data.zip.csv")
+LISTINGS_SHA256 = "2678a7d0a1054861464d0dbdf938c133ffd3e5c5f22c8065255bab87e9af0de4"
+LISTINGS_CSV = SOURCE / "realtor-data.csv"
 
-# Downtown Seattle (Pike Place area), used for a distance feature.
-SEATTLE_LAT, SEATTLE_LON = 47.6097, -122.3422
+# US zip code database (free tier) by simplemaps.com, CC BY 4.0: centroid,
+# population, density, and primary county for every zip code.
+ZIPS_URL = ("https://media.githubusercontent.com/media/yzjake/"
+            "usa_home_value_overview/HEAD/data/uszips.csv")
+ZIPS_SHA256 = "b7e0bc361e41672bc23d558e6eb8c86f4dbc773ef9d5dcf78b6e3df0e9a0091e"
+ZIPS_CSV = SOURCE / "uszips.csv"
 
-# Sales on or after this date form the time-based holdout set (about the last 20%).
-HOLDOUT_START = "2015-03-01"
+# The three counties, by FIPS code
+COUNTIES = {"13117": "Forsyth", "13121": "Fulton", "13135": "Gwinnett"}
+
+RAW_LISTINGS = RAW / "ga_listings.parquet"     # all statuses, the 3 counties
+RAW_ZIPS = RAW / "ga_zips.csv"
+CLEAN_SALES = INTERIM / "sales_clean.parquet"
+CLEAN_LISTINGS = INTERIM / "listings_clean.parquet"
+FEATURES_PARQUET = PROCESSED / "features.parquet"
+LISTING_FEATURES_PARQUET = PROCESSED / "listing_features.parquet"
+
+# Downtown Atlanta (Five Points), used for a distance feature
+ATL_LAT, ATL_LON = 33.7537, -84.3915
+
+FIRST_MONTH = "2021-10-01"   # earliest sale month in the data
+HOLDOUT_START = "2022-04-01"  # April 2022 sales form the time-based holdout
 
 RANDOM_STATE = 42
 
 NUMERIC_FEATURES = [
-    "sqft_living", "sqft_lot", "bedrooms", "bathrooms", "floors", "view",
-    "condition", "grade", "sqft_basement", "house_age", "years_since_update",
-    "was_renovated", "waterfront", "lat", "long", "dist_downtown_km",
-    "sqft_living15", "sqft_lot15", "living_vs_neighbors", "sale_month_index",
+    "house_size", "bed", "bath", "acre_lot", "lot_missing", "sqft_per_bed",
+    "bath_per_bed", "zip_lat", "zip_lng", "zip_density", "zip_population",
+    "dist_downtown_km", "sale_month_index",
 ]
-CATEGORICAL_FEATURES = ["zipcode"]
+CATEGORICAL_FEATURES = ["zip_code", "county"]
 TARGET = "log_price"

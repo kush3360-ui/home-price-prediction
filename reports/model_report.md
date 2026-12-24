@@ -1,44 +1,47 @@
 # Model results
 
-Trained on 16,840 sales before 2015-03-01; graded on 4,750 later sales.
-Cross-validation: 5-fold GroupKFold by house id inside the training period.
+Trained on 3,779 sales from October 2021 to March 2022; graded on 1,526 sales from April 2022.
+Cross-validation: 5-fold GroupKFold by property inside the training period.
 
 | Model | CV RMSE (log) | Holdout MAE | Holdout median error | Holdout R² (log) |
 |---|---|---|---|---|
-| Zip code median (baseline) | n/a | $157,899 | 20.0% | 0.509 |
-| Ridge regression | 0.1729 | $79,332 | 10.8% | 0.866 |
-| Random forest | 0.1692 | $78,529 | 10.2% | 0.868 |
-| LightGBM (tuned) | 0.1524 | $68,071 | 9.1% | 0.892 |
+| Zip code median (baseline) | n/a | $200,164 | 25.0% | 0.193 |
+| Ridge regression | 0.2474 | $100,828 | 14.1% | 0.808 |
+| Random forest | 0.2306 | $90,209 | 12.1% | 0.840 |
+| LightGBM (tuned) | 0.2193 | $91,470 | 11.8% | 0.850 |
+| **LightGBM + trend adjustment** | 0.2193 | $89,793 | 11.4% | 0.853 |
 
-The tuned LightGBM model cuts mean absolute error by 57% versus the zip code baseline. Half of its holdout predictions land within 9.1% of the actual sale price.
+The final model cuts mean absolute error by 55% versus the zip code baseline. Half of its April 2022 predictions land within 11.4% of the actual sale price.
+
+## Why the trend adjustment matters
+
+Prices in these counties rose about 2.1% a month during the training period. A tree model can't extend that trend into a month it has never seen, so plain LightGBM predicted April 2022 prices 2.5% too low on average. Removing the market trend from the target before training, and adding it back when predicting, cut that average bias to +0.0%.
+
+## Accuracy by county
+
+| County | Holdout sales | MAE | Median error |
+|---|---|---|---|
+| Forsyth | 126 | $79,149 | 11.7% |
+| Fulton | 899 | $114,092 | 13.6% |
+| Gwinnett | 501 | $48,867 | 8.7% |
 
 ## Prediction intervals
 
-Conformalized quantile regression gives an 80% interval. On the holdout set it contained the actual price 74.0% of the time, with a median width of $153,916.
-
-## Drift: the market moved after training
-
-Average holdout error by month (positive means homes sold for more than predicted):
-
-| Month | Bias |
-|---|---|
-| 2015-03 | +3.4% |
-| 2015-04 | +5.7% |
-| 2015-05 | +7.6% |
-
-Tree models cannot extrapolate a time trend, and the training period ends in winter, so they under-predict the spring 2015 market by a growing margin. That bias is why the interval covers fewer homes than its 80% target. In production the fix is to retrain monthly or add an external market index (for example the Case-Shiller Seattle index) as a feature.
+Conformalized quantile regression gives an 80% interval. On April 2022 sales it contained the actual price 78.4% of the time, with a median width of $178,845.
 
 ## Tuned LightGBM settings
 
 ```json
 {
-  "colsample_bytree": 0.5599326836668415,
-  "learning_rate": 0.021757809571287718,
-  "min_child_samples": 24,
-  "n_estimators": 1797,
-  "num_leaves": 46,
-  "reg_lambda": 0.1188946976953047,
-  "subsample": 0.881207583558071,
+  "cat_smooth": 1.9703407805697306,
+  "colsample_bytree": 0.6955303037866204,
+  "learning_rate": 0.015213743426653705,
+  "min_child_samples": 13,
+  "min_data_per_group": 11,
+  "n_estimators": 1321,
+  "num_leaves": 13,
+  "reg_lambda": 0.00678838791242122,
+  "subsample": 0.8270801311279966,
   "subsample_freq": 1
 }
 ```

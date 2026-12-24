@@ -1,6 +1,6 @@
-# King County home price prediction
+# North Atlanta home price prediction: Forsyth, Fulton & Gwinnett counties
 
-An end-to-end machine learning project that predicts home sale prices in King County, Washington (Seattle and its suburbs). It covers a reproducible data pipeline, statistical inference on what drives price, a tuned gradient boosting model with calibrated prediction ranges, and a web app deployed to the cloud.
+An end-to-end machine learning project that predicts home sale prices in three metro Atlanta counties, then uses the model to screen active listings for homes priced below their estimated value. It covers a data pipeline that filters a 2.2-million-row national dataset, statistical inference on what drives price, a tuned gradient boosting model with calibrated price ranges, and a web app deployed to the cloud.
 
 **Live app:** _add your Streamlit Community Cloud link here after deploying (see below)_
 
@@ -10,49 +10,52 @@ An end-to-end machine learning project that predicts home sale prices in King Co
 
 | | |
 |---|---|
-| Data | 21,613 home sales, May 2014 to May 2015 (21,590 after validation) |
-| Evaluation | Trained on sales before March 2015, graded on 4,750 **later** sales |
-| Best model | LightGBM, tuned with grouped cross-validation |
-| Accuracy | Mean absolute error **$68K**, 57% lower than a zip code median baseline. Half of predictions within **9.1%** of the sale price. R² 0.89 (log price) |
-| Uncertainty | Conformalized quantile regression gives an 80% price range per home |
-| Statistics | OLS with zip code fixed effects explains 89% of the variation in log price. Waterfront adds about 58%, each grade step about 11% |
+| Data | 5,305 sold homes (Oct 2021 to Apr 2022) and 6,025 active listings, filtered from 2.2M national realtor.com records |
+| Evaluation | Trained on sales through March 2022, graded on 1,526 **April 2022** sales it never saw |
+| Final model | LightGBM with a market trend adjustment, tuned with grouped cross-validation |
+| Accuracy | Mean absolute error **$90K**, 55% lower than a zip code median baseline. Half of estimates within **11.4%** of the sale price. R² 0.85 (log price) |
+| Uncertainty | Conformalized quantile regression gives an 80% range per home. It held the true price 78% of the time on April sales |
+| Statistics | Prices rose **2.0% per month** (95% CI 1.5% to 2.5%) holding size and location fixed. Fulton sells for $59/sqft more than Gwinnett at the median |
+| Listing screen | 509 active listings ask less than the bottom of their 80% range |
 
-Full write-ups: [statistical analysis](reports/stats_summary.md) · [model report](reports/model_report.md)
+Full write-ups: [statistical analysis](reports/stats_summary.md) · [model report](reports/model_report.md) · [listing screen CSV](reports/listing_screen.csv)
 
 ## What's in the project
 
 **1. Data pipeline** (`make data`)
-- `ingest.py` downloads the raw CSV and verifies its SHA-256 checksum, so every run starts from identical data.
-- `validate.py` enforces a typed schema and data quality rules (valid ranges, sqft consistency, renovation year logic), logs how many rows each rule removed to `reports/data_quality.json`, and writes clean **Parquet**.
-- `sql/features.sql` builds features in **DuckDB**, reading and writing Parquet directly: house age, years since last update, haversine distance to downtown Seattle, size relative to the 15 nearest neighbors, a sale month index, and the time-based train/holdout split.
+- `ingest.py` downloads the national USA Real Estate Dataset (2.2M realtor.com records, 179 MB) and a US zip code database, and verifies their SHA-256 checksums. **DuckDB** scans the national CSV and keeps only the zip codes in the three counties, writing a small **Parquet** extract. That extract is committed, so the rest of the pipeline and CI run without the large download.
+- `validate.py` applies data quality rules (required fields, valid ranges for price, beds, baths, size and price per sqft, lots over 50 acres, duplicates). It logs how many rows each rule removed to `reports/data_quality.json`.
+- `sql/features.sql` builds features in DuckDB: zip code location, population density, distance to downtown Atlanta, size per bedroom, a missing lot flag, the sale month, and the time-based train/holdout split.
 
 **2. Statistical analysis** (`make stats`, training period only)
-- Welch t-test, Mann-Whitney U, and a bootstrap confidence interval for the waterfront premium
-- Kruskal-Wallis test across condition ratings, Spearman correlation for living area
-- Multiple regression of log price with zip code fixed effects and heteroskedasticity-robust (HC3) standard errors, read as percentage effects
+- Kruskal-Wallis and Bonferroni-corrected pairwise Mann-Whitney tests on price per sqft across the counties, with bootstrap confidence intervals
+- Multiple regression of log price with zip code fixed effects and heteroskedasticity-robust (HC3) standard errors. It measures the size elasticity (+0.64% price per 1% more living area), the value of an extra bathroom, and the monthly market trend
 - Diagnostics: Breusch-Pagan test, variance inflation factors, residual and Q-Q plots
 
 **3. Machine learning** (`make train`)
-- Models: zip code median baseline, ridge regression (one-hot zip codes, log-scaled sizes), random forest, and LightGBM tuned with randomized search.
-- **No leakage:** cross-validation uses `GroupKFold` by house id, because 177 sales are repeat sales of a home already in the data. The final grade is on a time-based holdout, the way the model would actually be used.
-- **Explainability:** SHAP values show location (zip code, latitude, distance to downtown), living area, and construction grade drive most of the price.
-- **Calibrated uncertainty:** quantile LightGBM models are conformalized on the latest training months to produce 80% price ranges.
-- **Drift analysis:** the model under-predicts spring 2015 sales by 3% to 8% because prices rose after the training window ended, so the 80% range covered 74% of later sales. The model report explains why and how to fix it in production.
+- Models: zip code median baseline, ridge regression, random forest, and LightGBM tuned with randomized search.
+- **No leakage:** cross-validation uses `GroupKFold` by property, and the final grade is on a later month, the way the model would actually be used.
+- **Trend adjustment:** prices climbed about 2% a month during the 2022 boom. Tree models can't extend a trend into an unseen month, so plain LightGBM priced April homes 2.5% too low. The final model learns prices net of the market trend (estimated by OLS on training data) and adds it back when predicting, which removed the bias.
+- **Explainability:** SHAP values show which features (living area, location, bathrooms) drive each estimate.
+- **Calibrated uncertainty:** quantile LightGBM models, conformalized on the latest training months, give 80% price ranges.
 
-**4. Cloud app** (`make app`)
-- A Streamlit app that prices any home from its zip code and features, shows the 80% range, and charts which features pushed the estimate up or down for that specific home.
-- Models are saved as native LightGBM text files rather than pickles, so the deployed app does not depend on matching scikit-learn or Python versions.
+**4. Listing screen** (`make screen`)
+- Scores every active listing and ranks it by asking price divided by the model's estimate, within its county. Low ratios flag homes to research: some are bargains, others are fixer-upper, auction or data-entry cases.
 
-**5. Engineering**
+**5. Cloud app** (`make app`)
+- A Streamlit app with two tabs: estimate any home from its zip code, size, beds, baths and lot, with the 80% range and the features that pushed the estimate up or down; and a filterable listing screen.
+- Models are saved as native LightGBM text files rather than pickles, so the deployed app doesn't depend on matching Python or scikit-learn versions.
+
+**6. Engineering**
 - Unit tests for the validation rules, the DuckDB feature SQL, the metrics, and a smoke test of the saved model (`make test`)
-- GitHub Actions CI runs the pipeline, the statistics, and the tests on every push
+- GitHub Actions CI runs the pipeline, the statistics and the tests on every push
 
 ## Figures
 
 | | |
 |---|---|
-| ![](reports/figures/03_price_map.png) | ![](reports/figures/07_shap_importance.png) |
-| ![](reports/figures/06_predicted_vs_actual.png) | ![](reports/figures/09_prediction_intervals.png) |
+| ![](reports/figures/03_price_map.png) | ![](reports/figures/02_price_per_sqft_by_county.png) |
+| ![](reports/figures/06_predicted_vs_actual.png) | ![](reports/figures/10_listing_screen.png) |
 
 ## Run it yourself
 
@@ -62,11 +65,11 @@ Requires Python 3.10 or later.
 git clone https://github.com/kush3360-ui/home-price-prediction.git
 cd home-price-prediction
 make setup        # virtual environment + dependencies
-make all          # pipeline -> statistics -> training (about 6 minutes) -> tests
-make app          # opens the estimator at http://localhost:8501
+make all          # pipeline -> statistics -> training (about 2 minutes) -> listing screen -> tests
+make app          # opens the app at http://localhost:8501
 ```
 
-Set `HPP_SEARCH_ITER=5` for a faster, less thorough tuning run.
+To rebuild the three-county extract from the national file: `PYTHONPATH=src .venv/bin/python -m hpp.ingest --force`.
 
 ## Deploy the app (Streamlit Community Cloud, free)
 
@@ -78,15 +81,18 @@ Set `HPP_SEARCH_ITER=5` for a faster, less thorough tuning run.
 ## Project layout
 
 ```
-data/raw/            source CSV (checksum-verified)
+data/raw/            three-county extracts (Parquet listings, zip code table)
 sql/features.sql     DuckDB feature engineering
-src/hpp/             ingest, validate, features, stats_analysis, train, predict
+src/hpp/             ingest, validate, features, stats_analysis, train, score_listings, predict
 app/                 Streamlit app
 models/              trained LightGBM models + metadata
-reports/             data quality log, statistical analysis, model report, figures
+reports/             data quality log, statistical analysis, model report, listing screen, figures
 tests/               pytest suite
 ```
 
-## Data
+## Data and limitations
 
-King County house sales, May 2014 to May 2015, originally published by King County and widely shared on Kaggle ("House Sales in King County, USA"). Prices are in 2014-2015 dollars, so estimates reflect that market rather than today's.
+- **Sales and listings:** [USA Real Estate Dataset](https://www.kaggle.com/datasets/ahmedshahriarsakib/usa-real-estate-dataset) by Ahmed Shahriar Sakib (realtor.com data), via a public GitHub mirror. Sold homes cover October 2021 to April 2022.
+- **Zip codes:** [simplemaps US Zip Codes Database](https://simplemaps.com/data/us-zips) (free tier, CC BY 4.0). Each zip code is assigned to its primary county.
+- The dataset has no year built, property type or exact address, so the model uses beds, baths, living area, lot size and zip code location. Fulton is the hardest county to predict (13.6% median error) because it has the widest spread of prices per square foot. Gwinnett is the easiest (8.7%).
+- Estimates are in April 2022 dollars. The listing snapshot was collected later, so the screen compares listings with each other rather than claiming exact dollar discounts.
